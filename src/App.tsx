@@ -238,18 +238,20 @@ function PortCard(props: {
           <span class="project" title={props.entry.project}>
             {props.entry.project}
           </span>
-          <button
-            type="button"
-            class="copy"
-            aria-label={`Copy URL for ${props.entry.project}`}
-            title="Copy URL"
-            onClick={() => props.onCopy(copyKey(), url)}
-          >
-            <CopyIcon />
-            <Show when={props.copiedKey === copyKey()}>
-              <span class="copy-toast">Copied</span>
-            </Show>
-          </button>
+          <Show when={reachable()}>
+            <button
+              type="button"
+              class="copy"
+              aria-label={`Copy URL for ${props.entry.project}`}
+              title="Copy URL"
+              onClick={() => props.onCopy(copyKey(), url)}
+            >
+              <CopyIcon />
+              <Show when={props.copiedKey === copyKey()}>
+                <span class="copy-toast">Copied</span>
+              </Show>
+            </button>
+          </Show>
         </div>
         <div class="meta-row">
           <Show when={props.entry.branch}>
