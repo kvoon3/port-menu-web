@@ -1,0 +1,23 @@
+{
+  "name": "port-menu",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "start": "bun run server.ts",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@solidjs/web": "^2.0.5",
+    "solid-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@types/bun": "latest",
+    "@types/node": "latest",
+    "typescript": "^5.9",
+    "vite": "^8.4.2"
+  }
+}
