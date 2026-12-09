@@ -1,12 +1,12 @@
 import { For, Match, Show, Switch, createSignal, onSettled } from "solid-js";
 import type { PageProbe, PortEntry, ScanSnapshot } from "../shared/types";
 import { formatDuration, formatUptime } from "./lib/format";
-import { targetUrl } from "./lib/url";
+import { forwardedQuery, targetUrl } from "./lib/url";
 
 const POLL_SECONDS = 5;
 const POLL_MS = POLL_SECONDS * 1000;
 const MENU_LOOPBACK = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\]|::1)$/.test(location.hostname);
-const MENU_SEARCH = location.search;
+const MENU_QUERY = forwardedQuery(location.search, location.hash);
 
 export default function App() {
   const [snapshot, setSnapshot] = createSignal<ScanSnapshot | null>(null);
@@ -95,10 +95,10 @@ export default function App() {
         </div>
       </header>
 
-      <Show when={MENU_SEARCH}>
-        <div class="forward" title={MENU_SEARCH}>
+      <Show when={MENU_QUERY}>
+        <div class="forward" title={MENU_QUERY}>
           <span>Forwarding</span>
-          <code title={MENU_SEARCH}>{MENU_SEARCH}</code>
+          <code title={MENU_QUERY}>{MENU_QUERY}</code>
           <span>to every app</span>
         </div>
       </Show>
