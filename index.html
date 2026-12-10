@@ -12,7 +12,148 @@
     <title>Port Menu — localhost, organized.</title>
   </head>
   <body>
-    <div id="app"></div>
-    <script type="module" src="/src/index.tsx"></script>
+    <div id="app">
+      <div class="shell">
+        <header class="header">
+          <div class="brand">
+            <svg class="mark" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+              <rect width="32" height="32" rx="8" fill="#121317" stroke="#23262d" />
+              <rect x="7" y="7" width="7" height="7" rx="1.5" fill="#c8f560" />
+              <rect x="18" y="7" width="7" height="7" rx="1.5" fill="#5d6470" />
+              <rect x="7" y="18" width="7" height="7" rx="1.5" fill="#5d6470" />
+              <rect x="18" y="18" width="7" height="7" rx="1.5" fill="#5d6470" />
+            </svg>
+            <div>
+              <h1>Port Menu</h1>
+              <p class="tagline">localhost, organized.</p>
+            </div>
+          </div>
+          <div class="controls">
+            <span class="count-pill" title="Live dev servers">
+              <span class="pulse" aria-hidden="true"></span>
+              <span class="count" id="live-count">0</span>
+              <span>live</span>
+            </span>
+            <button type="button" class="refresh" id="refresh" aria-label="Refresh ports" title="Refresh ports">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+            </button>
+            <span class="auto-hint">auto 5s</span>
+          </div>
+        </header>
+
+        <div class="forward" id="forward" hidden tabindex="0">
+          <span class="forward-label">Forwarding</span>
+          <span class="forward-part" id="forward-route-part" hidden>
+            <span class="forward-kind">route</span>
+            <code id="forward-route"></code>
+          </span>
+          <span class="forward-part" id="forward-params-part" hidden>
+            <span class="forward-kind">params</span>
+            <code id="forward-params"></code>
+          </span>
+          <span class="forward-label">to every app</span>
+        </div>
+
+        <div class="poll-error" id="poll-error" role="status" hidden>
+          <span id="poll-error-text"></span>
+          <button class="btn" type="button" id="poll-retry">Retry</button>
+        </div>
+
+        <div id="state" hidden></div>
+        <main class="grid" id="grid" hidden></main>
+
+        <footer class="footer" id="footer" hidden>
+          <div class="footer-meta">
+            <span id="scan-duration"></span>
+            <span>refreshes every 5s</span>
+          </div>
+          <div class="lan-list" id="lan-list"></div>
+        </footer>
+      </div>
+    </div>
+
+    <template id="card-template">
+      <article class="card">
+        <div class="preview">
+          <iframe loading="lazy" tabindex="-1" hidden></iframe>
+          <div class="preview-note" hidden>
+            <strong></strong>
+            <span class="preview-line"></span>
+            <span class="preview-sub" hidden></span>
+          </div>
+          <a class="preview-open" target="_blank" rel="noreferrer" hidden>
+            <span class="open-pill">
+              <span class="open-label"></span>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7" />
+                <path d="M8 7h9v9" />
+              </svg>
+            </span>
+          </a>
+          <div class="preview-chips">
+            <span class="chip card-bind"></span>
+            <span class="chip status card-status" hidden></span>
+          </div>
+        </div>
+        <div class="card-info">
+          <div class="project-row">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span class="project"></span>
+            <button type="button" class="copy" title="Copy URL" hidden>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2" />
+                <path d="M5 15V6a2 2 0 0 1 2-2h7" />
+              </svg>
+              <span class="copy-toast" hidden>Copied</span>
+            </button>
+          </div>
+          <div class="meta-row">
+            <span class="port"></span>
+            <span class="process"></span>
+          </div>
+        </div>
+      </article>
+    </template>
+
+    <template id="branch-template">
+      <span class="branch">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="6" cy="6" r="2.5" />
+          <circle cx="6" cy="18" r="2.5" />
+          <circle cx="18" cy="8" r="2.5" />
+          <path d="M6 8.5v7" />
+          <path d="M18 10.5c0 3.5-3.5 5-6 5" />
+        </svg>
+        <span class="branch-name"></span>
+      </span>
+    </template>
+
+    <template id="scanning-template">
+      <div class="state" role="status">
+        <div class="scan-line"></div>
+        <h2>Scanning local ports</h2>
+        <p>Looking for listeners on this machine.</p>
+      </div>
+    </template>
+
+    <template id="error-template">
+      <div class="state" role="alert">
+        <h2>Scan failed</h2>
+        <p class="state-detail"></p>
+        <button class="btn" type="button">Retry</button>
+      </div>
+    </template>
+
+    <template id="empty-template">
+      <div class="state">
+        <h2>No dev servers listening</h2>
+        <p>Start one and it will show up within 5 seconds.</p>
+      </div>
+    </template>
+
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -5,17 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "bun check && vite build",
     "test": "bun test",
     "start": "bun run server.ts",
     "preview": "vite preview"
   },
-  "dependencies": {
-    "@solidjs/web": "^2.0.5",
-    "solid-js": "^2.0.5"
-  },
   "devDependencies": {
-    "@solidjs/vite-plugin": "^3.0.1",
     "@types/bun": "latest",
     "@types/node": "latest",
     "typescript": "^5.9",

@@ -1,4 +1,3 @@
-import solid from "@solidjs/vite-plugin";
 import { defineConfig, type Connect, type Plugin } from "vite";
 import { errorMessage, getSnapshot } from "./server/api.ts";
 
@@ -43,7 +42,10 @@ export function portMenuApi(port: number): Plugin {
 }
 
 export default defineConfig({
-  plugins: [...solid(), portMenuApi(5173)],
+  plugins: [portMenuApi(5173)],
+  build: {
+    target: "chrome64",
+  },
   server: {
     host: "0.0.0.0",
     port: 5173,

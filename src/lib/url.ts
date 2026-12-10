@@ -1,3 +1,10 @@
+export function forwardedRoute(hash: string): string {
+  if (!hash.startsWith("#/")) return "";
+  const mark = hash.indexOf("?");
+  const route = mark === -1 ? hash.slice(1) : hash.slice(1, mark);
+  return route === "/" ? "" : route;
+}
+
 export function forwardedQuery(search: string, hash: string): string {
   const mark = hash.indexOf("?");
   if (mark === -1) return search;
@@ -10,9 +17,10 @@ export function forwardedQuery(search: string, hash: string): string {
 export function targetUrl(port: number): string {
   const url = new URL(location.href);
   const search = forwardedQuery(url.search, url.hash);
+  const route = forwardedRoute(url.hash);
   url.port = String(port);
   url.pathname = "/";
-  url.hash = "";
   url.search = search;
+  url.hash = route;
   return url.toString();
 }
