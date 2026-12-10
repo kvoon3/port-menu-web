@@ -64,6 +64,7 @@ export class CardView {
     this.copyToast = query<HTMLElement>(card, ".copy-toast");
 
     this.copyBtn.addEventListener("click", () => void this.copy());
+    this.open.addEventListener("click", (event) => this.activate(event));
   }
 
   update(entry: PortEntry, now: number): void {
@@ -176,6 +177,15 @@ export class CardView {
       this.uptimeEl = element;
     }
     this.uptimeEl.textContent = formatUptime(startedAt, now);
+  }
+
+  private activate(event: MouseEvent): void {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const href = this.open.href;
+    if (!href) return;
+    event.preventDefault();
+    if (!window.open(href, "_blank")) window.location.assign(href);
   }
 
   private async copy(): Promise<void> {
