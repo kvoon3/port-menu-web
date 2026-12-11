@@ -29,9 +29,11 @@ Both modes serve on port `5173`.
 
 ## Query and sub-route forwarding
 
-Open `http://localhost:5173/?token=abc&x=1` and every app you open or preview from the menu receives `?token=abc&x=1`. A banner lists the route and params being forwarded, and scrolls when they are long. Hash routers work too. `http://localhost:5173/#/route?b=2` forwards `?b=2`. If the URL has both a query string and a hash query, the menu joins them with `&`, so `?a=1#/route?b=2` forwards `?a=1&b=2`.
+The box above the cards lists what every app receives: the path, the hash route as segments, and each param as a key/value chip. Its `hash`/`history` switch picks how the target URL is built, and the multi-line URL editor above it holds the forwarding template. The editor keeps the path, query, and hash of whatever URL you paste and ignores its origin, so a deployed URL such as `https://api.voischat.cn/vois-app-webview-next/?t=123#/?query=12341234` becomes a template every local port can be opened at.
 
-Hash sub-routes are forwarded as sub-pages: open `http://localhost:5173/#/subroute/subroute2` and every app you open or preview from the menu lands on its own `/subroute/subroute2` (`http://localhost:3000/#/subroute/subroute2`), with any forwarded query in the search string. A bare `#/` route counts as the app root and is not forwarded.
+`hash` mode (the default) swaps only the port and keeps the URL intact, so hash routers and code that reads `location.search` both get their part of a mixed URL: `http://localhost:5173/?t=123#/?query=12341234` opens every app at `http://localhost:3000/?t=123#/?query=12341234`, and a hash sub-route such as `#/subroute/subroute2?tab=2` stays a hash route.
+
+`history` mode is for apps that never read the hash: the hash route moves into the path and both query sets merge into the search string. `http://localhost:5173/?t=123#/devices/fence?hardware-id=441` opens every app at `http://localhost:3000/devices/fence?t=123&hardware-id=441`.
 
 ## Browser support
 

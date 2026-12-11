@@ -1,7 +1,7 @@
 import type { PageProbe, PortEntry } from "../shared/types";
 import { copyText } from "./lib/clipboard";
 import { formatUptime } from "./lib/format";
-import { targetUrl } from "./lib/url";
+import { targetUrl, type ForwardMode } from "./lib/url";
 
 const MENU_LOOPBACK = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\]|::1)$/.test(location.hostname);
 const COPY_RESET_MS = 1600;
@@ -40,6 +40,7 @@ export class CardView {
   private branchNameEl: HTMLElement | null = null;
   private uptimeEl: HTMLElement | null = null;
   private entry: PortEntry | null = null;
+  private mode: ForwardMode = "hash";
   private copyTimer: number | undefined;
 
   constructor() {
@@ -67,12 +68,13 @@ export class CardView {
     this.open.addEventListener("click", (event) => this.activate(event));
   }
 
-  update(entry: PortEntry, now: number): void {
+  update(entry: PortEntry, now: number, mode: ForwardMode): void {
     this.entry = entry;
+    this.mode = mode;
     const page = entry.page;
     const reachable = entry.bind === "lan" || MENU_LOOPBACK;
     const embeddable = reachable && page?.kind === "html";
-    const url = targetUrl(entry.port);
+    const url = targetUrl(entry.port, mode);
 
     this.projectEl.textContent = entry.project;
     this.projectEl.title = entry.project;
@@ -190,7 +192,7 @@ export class CardView {
 
   private async copy(): Promise<void> {
     if (!this.entry) return;
-    if (await copyText(targetUrl(this.entry.port))) this.markCopied();
+    if (await copyText(targetUrl(this.entry.port, this.mode))) this.markCopied();
   }
 
   private markCopied(): void {

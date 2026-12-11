@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { forwardedRoute, targetUrl } from "./url";
+import { forwardedQuery, forwardedRoute, targetPath, targetUrl } from "./url";
 
 const originalLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
 
@@ -38,64 +38,125 @@ describe("forwardedRoute", () => {
   });
 });
 
-describe("targetUrl", () => {
-  test("forwards a hash-only query", () => {
-    setPage("http://host:5173/#/?token=abc&x=1");
-    expect(targetUrl(4680)).toBe("http://host:4680/?token=abc&x=1");
+describe("forwardedQuery", () => {
+  test("merges the search and the hash query in order", () => {
+    expect(forwardedQuery("?t=123", "#/?query=12341234")).toBe("?t=123&query=12341234");
   });
 
-  test("merges search and hash queries", () => {
-    setPage("http://host:5173/?a=1#/route?b=2");
-    expect(targetUrl(4680)).toBe("http://host:4680/?a=1&b=2#/route");
+  test("keeps raw encoding and duplicate keys", () => {
+    expect(forwardedQuery("?a=1", "#/route?tag=a&tag=b&next=%2Fhome")).toBe(
+      "?a=1&tag=a&tag=b&next=%2Fhome",
+    );
   });
 
-  test("keeps duplicate hash keys", () => {
-    setPage("http://host:5173/#/route?tag=a&tag=b&tag=a");
-    expect(targetUrl(4680)).toBe("http://host:4680/?tag=a&tag=b&tag=a#/route");
+  test("adds no extra ampersand when the search ends with one", () => {
+    expect(forwardedQuery("?a=1&", "#/?b=2")).toBe("?a=1&b=2");
   });
 
-  test("forwards a hash route with no query", () => {
-    setPage("http://host:5173/#/route");
-    expect(targetUrl(4680)).toBe("http://host:4680/#/route");
+  test("returns the search alone without a hash query", () => {
+    expect(forwardedQuery("?a=1", "#/route")).toBe("?a=1");
+    expect(forwardedQuery("", "#/route")).toBe("");
+  });
+});
+
+describe("targetPath", () => {
+  test("joins a base path and a route", () => {
+    expect(targetPath("/", "/devices/fence")).toBe("/devices/fence");
+    expect(targetPath("/app/", "/devices/fence")).toBe("/app/devices/fence");
+    expect(targetPath("/app", "/devices/fence")).toBe("/app/devices/fence");
   });
 
-  test("forwards nested hash sub-routes", () => {
-    setPage("http://host:5173/#/subroute/subroute2");
-    expect(targetUrl(4680)).toBe("http://host:4680/#/subroute/subroute2");
-  });
-
-  test("forwards nested sub-routes with query params", () => {
-    setPage("http://host:5173/#/subroute/subroute2?tab=2");
-    expect(targetUrl(4680)).toBe("http://host:4680/?tab=2#/subroute/subroute2");
+  test("keeps a base path without a route", () => {
+    expect(targetPath("/", "")).toBe("/");
+    expect(targetPath("/app/", "")).toBe("/app/");
   });
 
   test("keeps a trailing slash on the route", () => {
-    setPage("http://host:5173/#/subroute/");
-    expect(targetUrl(4680)).toBe("http://host:4680/#/subroute/");
+    expect(targetPath("/", "/subroute/")).toBe("/subroute/");
+  });
+});
+
+describe("targetUrl hash mode", () => {
+  test("swaps only the port and keeps mixed params", () => {
+    setPage("http://host:5173/?t=123#/?query=12341234");
+    expect(targetUrl(5174, "hash")).toBe("http://host:5174/?t=123#/?query=12341234");
+  });
+
+  test("keeps a nested hash route and its query", () => {
+    setPage("http://host:5173/#/devices/fence?hardware-id=441&markers=114.0668,22.6305");
+    expect(targetUrl(5174, "hash")).toBe(
+      "http://host:5174/#/devices/fence?hardware-id=441&markers=114.0668,22.6305",
+    );
+  });
+
+  test("keeps a deployment base path", () => {
+    setPage("http://host:5173/vois-app-webview-next/?t=123#/?query=12341234");
+    expect(targetUrl(5174, "hash")).toBe(
+      "http://host:5174/vois-app-webview-next/?t=123#/?query=12341234",
+    );
+  });
+
+  test("keeps duplicate hash keys and percent encoding", () => {
+    setPage("http://host:5173/?q=a%20b#/route?tag=a&tag=b&next=%2Fhome%3Ftab%3D2");
+    expect(targetUrl(4680, "hash")).toBe(
+      "http://host:4680/?q=a%20b#/route?tag=a&tag=b&next=%2Fhome%3Ftab%3D2",
+    );
+  });
+
+  test("keeps a plain fragment", () => {
+    setPage("http://host:5173/#section");
+    expect(targetUrl(4680, "hash")).toBe("http://host:4680/#section");
   });
 
   test("leaves a plain URL alone", () => {
     setPage("http://host:5173/");
-    expect(targetUrl(4680)).toBe("http://host:4680/");
+    expect(targetUrl(4680, "hash")).toBe("http://host:4680/");
+  });
+});
+
+describe("targetUrl history mode", () => {
+  test("turns the hash route into a path", () => {
+    setPage("http://host:5173/#/devices/fence?hardware-id=441");
+    expect(targetUrl(5174, "history")).toBe("http://host:5174/devices/fence?hardware-id=441");
   });
 
-  test("does not treat a plain fragment as a route", () => {
+  test("merges the outer and hash queries into the search", () => {
+    setPage("http://host:5173/?t=123#/?query=12341234");
+    expect(targetUrl(5174, "history")).toBe("http://host:5174/?t=123&query=12341234");
+  });
+
+  test("joins a base path and a route", () => {
+    setPage("http://host:5173/app/?t=1#/devices/fence?x=2");
+    expect(targetUrl(5174, "history")).toBe("http://host:5174/app/devices/fence?t=1&x=2");
+  });
+
+  test("drops the hash and its plain fragments", () => {
     setPage("http://host:5173/#section");
-    expect(targetUrl(4680)).toBe("http://host:4680/");
+    expect(targetUrl(4680, "history")).toBe("http://host:4680/");
   });
 
-  test("preserves percent-encoded params", () => {
-    setPage("http://host:5173/?q=a%20b#/route?next=%2Fhome%3Ftab%3D2");
-    expect(targetUrl(4680)).toBe("http://host:4680/?q=a%20b&next=%2Fhome%3Ftab%3D2#/route");
+  test("keeps a bare query", () => {
+    setPage("http://host:5173/?token=abc&x=1");
+    expect(targetUrl(4680, "history")).toBe("http://host:4680/?token=abc&x=1");
   });
 
-  test("preserves percent-encoded route segments", () => {
+  test("keeps duplicate hash keys", () => {
+    setPage("http://host:5173/#/route?tag=a&tag=b&tag=a");
+    expect(targetUrl(4680, "history")).toBe("http://host:4680/route?tag=a&tag=b&tag=a");
+  });
+
+  test("keeps a trailing slash on the route", () => {
+    setPage("http://host:5173/#/subroute/");
+    expect(targetUrl(4680, "history")).toBe("http://host:4680/subroute/");
+  });
+
+  test("keeps percent-encoded route segments", () => {
     setPage("http://host:5173/#/a%2Fb/c");
-    expect(targetUrl(4680)).toBe("http://host:4680/#/a%2Fb/c");
+    expect(targetUrl(4680, "history")).toBe("http://host:4680/a%2Fb/c");
   });
 
-  test("adds no extra ampersand when search ends with one", () => {
-    setPage("http://host:5173/?a=1&#/route?b=2");
-    expect(targetUrl(4680)).toBe("http://host:4680/?a=1&b=2#/route");
+  test("adds no extra ampersand when the search ends with one", () => {
+    setPage("http://host:5173/?a=1&#/?b=2");
+    expect(targetUrl(4680, "history")).toBe("http://host:4680/?a=1&b=2");
   });
 });

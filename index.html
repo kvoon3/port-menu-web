@@ -44,17 +44,40 @@
           </div>
         </header>
 
-        <div class="forward" id="forward" hidden tabindex="0">
-          <span class="forward-label">Forwarding</span>
-          <span class="forward-part" id="forward-route-part" hidden>
+        <form class="url-editor" id="url-editor" autocomplete="off">
+          <label class="url-kind" for="url-input">url</label>
+          <textarea
+            class="url-input"
+            id="url-input"
+            name="url"
+            rows="2"
+            spellcheck="false"
+            autocapitalize="off"
+            enterkeyhint="go"
+          ></textarea>
+          <button class="btn" type="submit">Go</button>
+        </form>
+
+        <div class="forward" id="forward" hidden>
+          <div class="forward-head">
+            <span class="forward-label">Forwarding to every app</span>
+            <div class="forward-modes" role="group" aria-label="Target router mode">
+              <button class="mode-btn" type="button" data-mode="hash" aria-pressed="true">hash</button>
+              <button class="mode-btn" type="button" data-mode="history" aria-pressed="false">history</button>
+            </div>
+          </div>
+          <div class="forward-row" id="forward-path-part" hidden>
+            <span class="forward-kind">path</span>
+            <div class="forward-route" id="forward-path"></div>
+          </div>
+          <div class="forward-row" id="forward-route-part" hidden>
             <span class="forward-kind">route</span>
-            <code id="forward-route"></code>
-          </span>
-          <span class="forward-part" id="forward-params-part" hidden>
+            <div class="forward-route" id="forward-route"></div>
+          </div>
+          <div class="forward-row" id="forward-params-part" hidden>
             <span class="forward-kind">params</span>
-            <code id="forward-params"></code>
-          </span>
-          <span class="forward-label">to every app</span>
+            <div class="forward-params" id="forward-params"></div>
+          </div>
         </div>
 
         <div class="poll-error" id="poll-error" role="status" hidden>

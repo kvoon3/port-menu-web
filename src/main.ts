@@ -2,12 +2,13 @@ import type { PortEntry, ScanSnapshot } from "../shared/types";
 import { CardView } from "./card";
 import { copyText } from "./lib/clipboard";
 import { formatDuration } from "./lib/format";
-import { forwardedQuery, forwardedRoute } from "./lib/url";
+import { forwardedQuery, forwardedRoute, targetPath, type ForwardMode } from "./lib/url";
 import "./styles.css";
 
 const POLL_SECONDS = 5;
 const POLL_MS = POLL_SECONDS * 1000;
 const COPY_RESET_MS = 1600;
+const FORWARD_MODE_KEY = "port-menu:forward-mode";
 
 function byId<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -25,7 +26,12 @@ function clearChildren(element: Element): void {
 
 const countEl = byId<HTMLElement>("live-count");
 const refreshBtn = byId<HTMLButtonElement>("refresh");
+const urlForm = byId<HTMLFormElement>("url-editor");
+const urlInput = byId<HTMLTextAreaElement>("url-input");
+const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".mode-btn"));
 const forwardEl = byId<HTMLElement>("forward");
+const forwardPathPart = byId<HTMLElement>("forward-path-part");
+const forwardPathEl = byId<HTMLElement>("forward-path");
 const forwardRoutePart = byId<HTMLElement>("forward-route-part");
 const forwardRouteEl = byId<HTMLElement>("forward-route");
 const forwardParamsPart = byId<HTMLElement>("forward-params-part");
@@ -49,21 +55,131 @@ const lanButtons = new Map<string, HTMLButtonElement>();
 let copiedLan: string | null = null;
 let lanTimer: number | undefined;
 
+function readForwardMode(): ForwardMode {
+  try {
+    return localStorage.getItem(FORWARD_MODE_KEY) === "history" ? "history" : "hash";
+  } catch {
+    return "hash";
+  }
+}
+
+let forwardMode: ForwardMode = readForwardMode();
+
+function syncForwardMode(): void {
+  for (const button of modeButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === forwardMode));
+  }
+}
+
+function setForwardMode(mode: ForwardMode): void {
+  if (forwardMode === mode) return;
+  forwardMode = mode;
+  try {
+    localStorage.setItem(FORWARD_MODE_KEY, mode);
+  } catch {
+    // Storage is optional; the mode still applies to this page.
+  }
+  syncForwardMode();
+  renderForward();
+  render();
+}
+
 function renderForward(): void {
   const route = forwardedRoute(location.hash);
   const params = forwardedQuery(location.search, location.hash);
-  const label = `${route}${params}`;
-  if (!label) return;
-  forwardEl.hidden = false;
-  forwardEl.title = label;
-  if (route) {
-    forwardRoutePart.hidden = false;
-    forwardRouteEl.textContent = route;
+  const path = forwardMode === "history" ? targetPath(location.pathname, route) : location.pathname;
+  const showPath = path !== "/";
+  const showRoute = forwardMode === "hash" && route !== "";
+  forwardEl.hidden = !showPath && !showRoute && params === "";
+  forwardEl.title = `${showPath ? path : ""}${showRoute ? route : ""}${params}`;
+  forwardPathPart.hidden = !showPath;
+  forwardRoutePart.hidden = !showRoute;
+  forwardParamsPart.hidden = params === "";
+  renderSegments(forwardPathEl, showPath ? path : "", "path-seg");
+  renderSegments(forwardRouteEl, showRoute ? route : "", "route-seg");
+  renderParamParts(params);
+}
+
+function renderSegments(element: Element, value: string, className: string): void {
+  clearChildren(element);
+  if (value === "") return;
+  const parts = value.split("/");
+  for (let i = 1; i < parts.length; i++) {
+    element.appendChild(part(className, parts[i] === "" ? "/" : `/${parts[i]}`));
   }
-  if (params) {
-    forwardParamsPart.hidden = false;
-    forwardParamsEl.textContent = params;
+}
+
+function renderParamParts(params: string): void {
+  clearChildren(forwardParamsEl);
+  if (params === "") return;
+  const body = params.startsWith("?") ? params.slice(1) : params;
+  for (const pair of body.split("&")) {
+    if (pair === "") continue;
+    const eq = pair.indexOf("=");
+    const chip = document.createElement("span");
+    chip.className = "param";
+    chip.appendChild(part("param-key", eq === -1 ? pair : pair.slice(0, eq)));
+    if (eq !== -1) {
+      chip.appendChild(part("param-eq", "="));
+      chip.appendChild(part("param-value", pair.slice(eq + 1)));
+    }
+    forwardParamsEl.appendChild(chip);
   }
+}
+
+function part(className: string, text: string): HTMLSpanElement {
+  const element = document.createElement("span");
+  element.className = className;
+  element.textContent = text;
+  return element;
+}
+
+function setUrlInvalid(invalid: boolean): void {
+  urlForm.classList.toggle("invalid", invalid);
+  if (invalid) urlInput.setAttribute("aria-invalid", "true");
+  else urlInput.removeAttribute("aria-invalid");
+}
+
+function resizeUrlInput(): void {
+  urlInput.style.height = "auto";
+  urlInput.style.height = `${urlInput.scrollHeight}px`;
+}
+
+function syncUrlEditor(): void {
+  urlInput.value = location.href;
+  setUrlInvalid(false);
+  resizeUrlInput();
+}
+
+function applyUrl(): void {
+  const raw = urlInput.value.trim();
+  const eligible =
+    raw.startsWith("/") || raw.startsWith("#") || raw.startsWith("?") || /^https?:\/\//i.test(raw);
+  let next: URL | null = null;
+  if (eligible) {
+    try {
+      next = new URL(raw, location.href);
+    } catch {
+      next = null;
+    }
+  }
+  if (next === null) {
+    setUrlInvalid(true);
+    urlInput.focus();
+    return;
+  }
+  // The editor sets the forwarding template, so a pasted URL from any origin
+  // contributes its path, query and hash; the origin itself is ignored.
+  history.replaceState(null, "", `${next.pathname}${next.search}${next.hash}`);
+  syncUrlEditor();
+  renderForward();
+  render();
+}
+
+function handleUrlChange(): void {
+  syncUrlEditor();
+  renderForward();
+  render();
 }
 
 function render(): void {
@@ -135,7 +251,7 @@ function syncCards(entries: PortEntry[]): void {
       card = new CardView();
       cards.set(entry.port, card);
     }
-    card.update(entry, now);
+    card.update(entry, now, forwardMode);
     const child = gridEl.children[cursor] ?? null;
     if (child !== card.el) gridEl.insertBefore(card.el, child);
     cursor++;
@@ -214,7 +330,31 @@ async function refresh(): Promise<void> {
   }
 }
 
+syncForwardMode();
+syncUrlEditor();
 renderForward();
+urlForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  applyUrl();
+});
+urlInput.addEventListener("input", () => {
+  setUrlInvalid(false);
+  resizeUrlInput();
+});
+urlInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+    event.preventDefault();
+    applyUrl();
+  }
+});
+for (const button of modeButtons) {
+  button.addEventListener("click", () => {
+    setForwardMode(button.dataset.mode === "history" ? "history" : "hash");
+  });
+}
+window.addEventListener("hashchange", handleUrlChange);
+window.addEventListener("popstate", handleUrlChange);
+window.addEventListener("resize", resizeUrlInput);
 refreshBtn.addEventListener("click", () => void refresh());
 pollRetryBtn.addEventListener("click", () => void refresh());
 void refresh();
