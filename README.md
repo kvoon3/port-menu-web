@@ -1,4 +1,4 @@
-# Port Menu
+# Port Menu Web
 
 A web version of the Port Menu macOS menu bar app. It finds local dev servers, previews their pages in a card grid, and opens them with the menu's own query string attached.
 

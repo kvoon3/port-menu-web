@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "port-menu",
+      "name": "port-menu-web",
       "devDependencies": {
         "@types/bun": "latest",
         "@types/node": "latest",
